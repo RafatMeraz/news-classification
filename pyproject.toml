@@ -21,6 +21,7 @@ dependencies = [
     "fastapi[standard]>=0.162.2",
     "streamlit>=1.67.0",
     "dagshub>=0.7.3",
+    "seaborn>=0.13.2",
 ]
 
 [project.optional-dependencies]
