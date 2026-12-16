@@ -7802,9 +7802,9 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="News-Article-Classification">News Article Classification<a class="anchor-link" href="#News-Article-Classification">¶</a></h1><h2 id="Multi-Class-Text-Classification-with-Machine-Learning">Multi-Class Text Classification with Machine Learning<a class="anchor-link" href="#Multi-Class-Text-Classification-with-Machine-Learning">¶</a></h2><p><strong>Dataset:</strong> AG News (120,000 articles, 4 categories)<br/>
-<strong>Task:</strong> Classify news headlines/snippets into World (0), Sports (1), Business (2), Sci/Tech (3)<br/>
-<strong>Approach:</strong> TF-IDF features + comparison of 8 classical ML classifiers<br/>
+<h1 id="News-Article-Classification">News Article Classification<a class="anchor-link" href="#News-Article-Classification">¶</a></h1><h2 id="Comparing-Classical-ML-Classifiers-on-AG-News">Comparing Classical ML Classifiers on AG News<a class="anchor-link" href="#Comparing-Classical-ML-Classifiers-on-AG-News">¶</a></h2><p><strong>Dataset:</strong> AG News, 120,000 short news snippets across 4 categories
+<strong>Goal:</strong> Build a text classification pipeline and benchmark 8 ML classifiers<br/>
+<strong>Categories:</strong> World (0), Sports (1), Business (2), Sci/Tech (3)<br/>
 <strong>GitHub:</strong> <a href="https://github.com/RafatMeraz/news-classification">RafatMeraz/news-classification</a></p>
 <hr/>
 </div>
@@ -7876,14 +7876,13 @@ a.anchor-link {
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="1.-Dataset-Overview">1. Dataset Overview<a class="anchor-link" href="#1.-Dataset-Overview">¶</a></h2><p>The AG News dataset contains news article titles and descriptions scraped from more than 2,000 news sources.
-We use the 4-class version with <strong>30,000 samples per class</strong> (perfectly balanced).</p>
+<h2 id="1.-Dataset-Overview">1. Dataset Overview<a class="anchor-link" href="#1.-Dataset-Overview">¶</a></h2><p>AG News aggregates headlines and short descriptions from over 2,000 sources. The version used here has four categories with 30,000 samples each perfectly balanced, which simplifies evaluation since we do not need to weight classes artificially.</p>
 <table>
 <thead>
 <tr>
 <th>Label</th>
 <th>Category</th>
-<th>Count</th>
+<th>Samples</th>
 </tr>
 </thead>
 <tbody>
@@ -7909,6 +7908,7 @@ We use the 4-class version with <strong>30,000 samples per class</strong> (perfe
 </tr>
 </tbody>
 </table>
+<p>Each row is a concatenation of the article title and its first sentence or two.</p>
 </div>
 </div>
 </div>
@@ -8086,11 +8086,11 @@ Name: count, dtype: int64
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="2.-Exploratory-Data-Analysis">2. Exploratory Data Analysis<a class="anchor-link" href="#2.-Exploratory-Data-Analysis">¶</a></h2><p>Before modelling we examine:</p>
+<h2 id="2.-Exploratory-Data-Analysis">2. Exploratory Data Analysis<a class="anchor-link" href="#2.-Exploratory-Data-Analysis">¶</a></h2><p>Three things worth checking before training:</p>
 <ul>
-<li><strong>Class balance</strong> – ensures no classifier bias from skew</li>
-<li><strong>Text length distribution</strong> – affects choice of <code>max_features</code> for TF-IDF</li>
-<li><strong>Per-class text length</strong> – reveals vocabulary richness differences between categories</li>
+<li><strong>Class balance</strong>: an imbalanced dataset would make accuracy misleading; here all four classes are equal</li>
+<li><strong>Text length</strong>: knowing the typical word count guides <code>max_features</code> selection for TF-IDF</li>
+<li><strong>Per-category vocabulary</strong>: raw word frequency reveals whether categories have distinct lexicons, which predicts how separable they will be</li>
 </ul>
 </div>
 </div>
@@ -8311,71 +8311,30 @@ Name: word_count, dtype: float64
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="3.-Data-Pre-processing">3. Data Pre-processing<a class="anchor-link" href="#3.-Data-Pre-processing">¶</a></h2><p>Raw text is noisy. We apply a standard NLP cleaning pipeline:</p>
-<table>
-<thead>
-<tr>
-<th>Step</th>
-<th>Why</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Lowercasing</strong></td>
-<td>Normalize case (Reuters ≡ reuters)</td>
-</tr>
-<tr>
-<td><strong>Tokenization</strong></td>
-<td>Split text into individual tokens</td>
-</tr>
-<tr>
-<td><strong>Alphanumeric filter</strong></td>
-<td>Remove punctuation and special chars</td>
-</tr>
-<tr>
-<td><strong>Stop-word removal</strong></td>
-<td>Drop common words (the, is, and…) with no discriminative power</td>
-</tr>
-<tr>
-<td><strong>Stemming (Snowball)</strong></td>
-<td>Reduce inflected forms to root (running → run)</td>
-</tr>
-</tbody>
-</table>
+<h2 id="3.-Text-Pre-processing">3. Text Pre-processing<a class="anchor-link" href="#3.-Text-Pre-processing">¶</a></h2><p>Raw news text carries a lot of noise: mixed casing, punctuation, wire-service tags like "(Reuters)", and common function words that appear everywhere. The cleaning steps below strip those out before vectorisation.</p>
+<p>The pipeline applied to each article:</p>
+<ol>
+<li><strong>Lowercase</strong>: treats "Reuters" and "reuters" as the same token</li>
+<li><strong>Tokenise</strong>: splits on whitespace/punctuation boundaries</li>
+<li><strong>Keep alphanumeric only</strong>: drops punctuation marks, special characters</li>
+<li><strong>Remove stop words</strong>: eliminates high-frequency words with no category signal (the, is, at…)</li>
+<li><strong>Snowball stemming</strong>: collapses inflected forms so "pricing", "priced", "prices" all map to "price"</li>
+</ol>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell_quality">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=cell_quality">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [39]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="c1"># Data quality check</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Duplicate rows : </span><span class="si">{</span><span class="n">df</span><span class="o">.</span><span class="n">duplicated</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Null in text   : </span><span class="si">{</span><span class="n">df</span><span class="p">[</span><span class="s1">'text'</span><span class="p">]</span><span class="o">.</span><span class="n">isnull</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Null in label  : </span><span class="si">{</span><span class="n">df</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="o">.</span><span class="n">isnull</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">No cleaning required — dataset is clean."</span><span class="p">)</span>
+<div class="highlight hl-python"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Duplicate rows : </span><span class="si">{</span><span class="n">df</span><span class="o">.</span><span class="n">duplicated</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Missing text   : </span><span class="si">{</span><span class="n">df</span><span class="p">[</span><span class="s1">'text'</span><span class="p">]</span><span class="o">.</span><span class="n">isnull</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Missing label  : </span><span class="si">{</span><span class="n">df</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="o">.</span><span class="n">isnull</span><span class="p">()</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Duplicate rows : 0
-Null in text   : 0
-Null in label  : 0
-
-No cleaning required — dataset is clean.
-</pre>
 </div>
 </div>
 </div>
@@ -8385,168 +8344,73 @@ No cleaning required — dataset is clean.
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [40]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="n">ss</span> <span class="o">=</span> <span class="n">SnowballStemmer</span><span class="p">(</span><span class="s1">'english'</span><span class="p">)</span>
+<div class="highlight hl-python"><pre><span></span><span class="n">stemmer</span> <span class="o">=</span> <span class="n">SnowballStemmer</span><span class="p">(</span><span class="s1">'english'</span><span class="p">)</span>
 <span class="n">STOP_WORDS</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">stopwords</span><span class="o">.</span><span class="n">words</span><span class="p">(</span><span class="s1">'english'</span><span class="p">))</span>
 
-<span class="k">def</span><span class="w"> </span><span class="nf">transform_text</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">clean_and_stem</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
     <span class="n">tokens</span> <span class="o">=</span> <span class="n">nltk</span><span class="o">.</span><span class="n">word_tokenize</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
     <span class="n">tokens</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tokens</span> <span class="k">if</span> <span class="n">t</span><span class="o">.</span><span class="n">isalnum</span><span class="p">()]</span>
     <span class="n">tokens</span> <span class="o">=</span> <span class="p">[</span><span class="n">t</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tokens</span> <span class="k">if</span> <span class="n">t</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">STOP_WORDS</span><span class="p">]</span>
-    <span class="n">tokens</span> <span class="o">=</span> <span class="p">[</span><span class="n">ss</span><span class="o">.</span><span class="n">stem</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tokens</span><span class="p">]</span>
+    <span class="n">tokens</span> <span class="o">=</span> <span class="p">[</span><span class="n">stemmer</span><span class="o">.</span><span class="n">stem</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="n">tokens</span><span class="p">]</span>
     <span class="k">return</span> <span class="s2">" "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell_transform_demo">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=cell_transform_demo">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [41]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="c1"># Pipeline demo</span>
-<span class="n">sample</span> <span class="o">=</span> <span class="s2">"Breaking news: Oil prices soar to all-time record, posing new threats!"</span>
+<div class="highlight hl-python"><pre><span></span><span class="n">sample</span> <span class="o">=</span> <span class="s2">"Breaking news: Oil prices soar to all-time record, posing new threats!"</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Original  : </span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Processed : </span><span class="si">{</span><span class="n">transform_text</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Processed : </span><span class="si">{</span><span class="n">clean_and_stem</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Original  : Breaking news: Oil prices soar to all-time record, posing new threats!
-Processed : break news oil price soar record pose new threat
-</pre>
-</div>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell_apply_transform">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=cell_apply_transform">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [42]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="c1"># NOTE: Subsetting to 1000 rows for local dev (full 120k works on larger hardware)</span>
-<span class="n">df_model</span> <span class="o">=</span> <span class="n">df</span><span class="p">[:</span><span class="mi">1000</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
-<span class="n">df_model</span><span class="p">[</span><span class="s1">'transformed_text'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_model</span><span class="p">[</span><span class="s1">'text'</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">transform_text</span><span class="p">)</span>
+<div class="highlight hl-python"><pre><span></span><span class="n">df_model</span> <span class="o">=</span> <span class="n">df</span><span class="p">[:</span><span class="mi">1000</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">df_model</span><span class="p">[</span><span class="s1">'cleaned_text'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_model</span><span class="p">[</span><span class="s1">'text'</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="n">clean_and_stem</span><span class="p">)</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Modelling subset shape: </span><span class="si">{</span><span class="n">df_model</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<span class="n">df_model</span><span class="p">[[</span><span class="s1">'text'</span><span class="p">,</span> <span class="s1">'transformed_text'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">df_model</span><span class="p">[[</span><span class="s1">'text'</span><span class="p">,</span> <span class="s1">'cleaned_text'</span><span class="p">,</span> <span class="s1">'label'</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Modelling subset shape: (1000, 5)
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[42]:</div>
-<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
-<div>
-<style scoped="">
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-<thead>
-<tr style="text-align: right;">
-<th></th>
-<th>text</th>
-<th>transformed_text</th>
-<th>label</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<th>0</th>
-<td>Wall St. Bears Claw Back Into the Black (Reute...</td>
-<td>wall bear claw back black reuter reuter wall s...</td>
-<td>2</td>
-</tr>
-<tr>
-<th>1</th>
-<td>Carlyle Looks Toward Commercial Aerospace (Reu...</td>
-<td>carlyl look toward commerci aerospac reuter re...</td>
-<td>2</td>
-</tr>
-<tr>
-<th>2</th>
-<td>Oil and Economy Cloud Stocks' Outlook (Reuters...</td>
-<td>oil economi cloud stock outlook reuter reuter ...</td>
-<td>2</td>
-</tr>
-</tbody>
-</table>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell_token_reduction">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=cell_token_reduction">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [43]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="c1"># Token count before vs after preprocessing</span>
-<span class="n">df_model</span><span class="p">[</span><span class="s1">'tokens_before'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_model</span><span class="p">[</span><span class="s1">'text'</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">split</span><span class="p">()))</span>
-<span class="n">df_model</span><span class="p">[</span><span class="s1">'tokens_after'</span><span class="p">]</span>  <span class="o">=</span> <span class="n">df_model</span><span class="p">[</span><span class="s1">'transformed_text'</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">split</span><span class="p">()))</span>
+<div class="highlight hl-python"><pre><span></span><span class="n">df_model</span><span class="p">[</span><span class="s1">'tokens_before'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df_model</span><span class="p">[</span><span class="s1">'text'</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">split</span><span class="p">()))</span>
+<span class="n">df_model</span><span class="p">[</span><span class="s1">'tokens_after'</span><span class="p">]</span>  <span class="o">=</span> <span class="n">df_model</span><span class="p">[</span><span class="s1">'cleaned_text'</span><span class="p">]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="o">.</span><span class="n">split</span><span class="p">()))</span>
 
 <span class="n">reduction</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">df_model</span><span class="p">[</span><span class="s1">'tokens_after'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">/</span> <span class="n">df_model</span><span class="p">[</span><span class="s1">'tokens_before'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span> <span class="o">*</span> <span class="mi">100</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Avg tokens before : </span><span class="si">{</span><span class="n">df_model</span><span class="p">[</span><span class="s1">'tokens_before'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Avg tokens after  : </span><span class="si">{</span><span class="n">df_model</span><span class="p">[</span><span class="s1">'tokens_after'</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Vocabulary reduction: </span><span class="si">{</span><span class="n">reduction</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">%"</span><span class="p">)</span>
 </pre></div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Avg tokens before : 39.9
-Avg tokens after  : 25.3
-Vocabulary reduction: 36.6%
-</pre>
 </div>
 </div>
 </div>
@@ -8558,47 +8422,32 @@ Vocabulary reduction: 36.6%
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="4.-Feature-Engineering">4. Feature Engineering<a class="anchor-link" href="#4.-Feature-Engineering">¶</a></h2><p>We use <strong>TF-IDF (Term Frequency–Inverse Document Frequency)</strong> to convert text into numerical vectors.</p>
-<p>$$\text{TF-IDF}(t, d) = \text{TF}(t, d) \times \log\frac{N}{\text{DF}(t)}$$</p>
+<h2 id="4.-Feature-Engineering-%E2%80%94-TF-IDF">4. Feature Engineering — TF-IDF<a class="anchor-link" href="#4.-Feature-Engineering-%E2%80%94-TF-IDF">¶</a></h2><p>Each cleaned article is converted to a fixed-length numeric vector using TF-IDF weighting. A word scores high when it appears often in one document but rarely across the full corpus which is exactly the kind of signal that distinguishes "playoff" (Sports) from "earnings" (Business).</p>
+<p>Configuration choices:</p>
 <ul>
-<li><strong>TF</strong> – how often term <em>t</em> appears in document <em>d</em></li>
-<li><strong>IDF</strong> – penalises terms that appear in many documents (less discriminative)</li>
-<li><code>max_features=3000</code> keeps the top 3000 terms by corpus frequency</li>
+<li><code>max_features=3000</code>: keeps only the 3,000 highest-frequency terms; enough vocabulary for 4 well-separated topics without excessive memory</li>
+<li><code>ngram_range=(1, 2)</code>: includes bigrams like "stock market" or "prime minister" that carry more meaning than either word alone</li>
+<li><code>sublinear_tf=True</code>: applies log scaling to term frequency, dampening the effect of repeated words in longer articles</li>
 </ul>
-<p>The resulting sparse matrix shape is <code>(n_samples, 3000)</code>.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell_tfidf">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=cell_tfidf">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [44]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-python"><pre><span></span><span class="n">tfidf</span> <span class="o">=</span> <span class="n">TfidfVectorizer</span><span class="p">(</span><span class="n">max_features</span><span class="o">=</span><span class="mi">3000</span><span class="p">,</span> <span class="n">ngram_range</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">sublinear_tf</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 
-<span class="n">X</span> <span class="o">=</span> <span class="n">tfidf</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">df_model</span><span class="p">[</span><span class="s1">'transformed_text'</span><span class="p">])</span><span class="o">.</span><span class="n">toarray</span><span class="p">()</span>
+<span class="n">X</span> <span class="o">=</span> <span class="n">tfidf</span><span class="o">.</span><span class="n">fit_transform</span><span class="p">(</span><span class="n">df_model</span><span class="p">[</span><span class="s1">'cleaned_text'</span><span class="p">])</span><span class="o">.</span><span class="n">toarray</span><span class="p">()</span>
 <span class="n">y</span> <span class="o">=</span> <span class="n">df_model</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="o">.</span><span class="n">values</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Feature matrix shape : </span><span class="si">{</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Class distribution   : </span><span class="si">{</span><span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">y</span><span class="p">,</span><span class="w"> </span><span class="n">return_counts</span><span class="o">=</span><span class="kc">True</span><span class="p">)))</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Feature matrix shape : (1000, 3000)
-Class distribution   : {np.int64(0): np.int64(212), np.int64(1): np.int64(142), np.int64(2): np.int64(174), np.int64(3): np.int64(472)}
-</pre>
 </div>
 </div>
 </div>
@@ -8689,13 +8538,12 @@ Test  class dist: {np.int64(0): np.int64(42), np.int64(1): np.int64(28), np.int6
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="5.-Model-Training-&amp;-Comparison">5. Model Training &amp; Comparison<a class="anchor-link" href="#5.-Model-Training-&amp;-Comparison">¶</a></h2><p>We train <strong>8 classifiers</strong> spanning linear, kernel, tree-based, and ensemble families.
-All models use default hyperparameters (tuning is done in §8).</p>
+<h2 id="5.-Model-Training-&amp;-Comparison">5. Model Training &amp; Comparison<a class="anchor-link" href="#5.-Model-Training-&amp;-Comparison">¶</a></h2><p>Eight classifiers are trained on the same TF-IDF features with default hyperparameters. The goal here is a fair baseline comparison before any tuning.</p>
 <table>
 <thead>
 <tr>
 <th>Model</th>
-<th>Type</th>
+<th>Family</th>
 </tr>
 </thead>
 <tbody>
@@ -8709,23 +8557,23 @@ All models use default hyperparameters (tuning is done in §8).</p>
 </tr>
 <tr>
 <td>Decision Tree</td>
-<td>Tree</td>
+<td>Single tree</td>
 </tr>
 <tr>
 <td>Random Forest</td>
-<td>Bagging ensemble</td>
+<td>Bagging</td>
 </tr>
 <tr>
 <td>Bagging Classifier</td>
-<td>Bagging ensemble</td>
+<td>Bagging</td>
 </tr>
 <tr>
 <td>AdaBoost</td>
-<td>Boosting ensemble</td>
+<td>Boosting</td>
 </tr>
 <tr>
 <td>Gradient Boosting</td>
-<td>Boosting ensemble</td>
+<td>Boosting</td>
 </tr>
 <tr>
 <td>XGBoost</td>
@@ -8733,6 +8581,7 @@ All models use default hyperparameters (tuning is done in §8).</p>
 </tr>
 </tbody>
 </table>
+<p>The hypothesis going in: linear models should outperform tree-based methods on sparse high-dimensional text vectors, since individual features are weak and linear combinations handle them better than recursive splits.</p>
 </div>
 </div>
 </div>
@@ -8764,10 +8613,10 @@ All models use default hyperparameters (tuning is done in §8).</p>
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [48]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
-<div class="highlight hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">evaluate_classifier</span><span class="p">(</span><span class="n">clf</span><span class="p">,</span> <span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">X_test</span><span class="p">,</span> <span class="n">y_test</span><span class="p">):</span>
+<div class="highlight hl-python"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">score_model</span><span class="p">(</span><span class="n">clf</span><span class="p">,</span> <span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">X_test</span><span class="p">,</span> <span class="n">y_test</span><span class="p">):</span>
     <span class="n">clf</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">)</span>
     <span class="n">y_pred</span> <span class="o">=</span> <span class="n">clf</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">X_test</span><span class="p">)</span>
     <span class="k">return</span> <span class="p">{</span>
@@ -8781,12 +8630,12 @@ All models use default hyperparameters (tuning is done in §8).</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell_run_models">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=cell_run_models">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [49]:</div>
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
 <div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="cm-editor cm-s-jupyter">
 <div class="highlight hl-python"><pre><span></span><span class="n">results</span> <span class="o">=</span> <span class="p">[]</span>
@@ -8796,7 +8645,7 @@ All models use default hyperparameters (tuning is done in §8).</p>
 <span class="nb">print</span><span class="p">(</span><span class="s2">"-"</span> <span class="o">*</span> <span class="mi">55</span><span class="p">)</span>
 
 <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">model</span> <span class="ow">in</span> <span class="n">models</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-    <span class="n">metrics</span><span class="p">,</span> <span class="n">y_pred</span> <span class="o">=</span> <span class="n">evaluate_classifier</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">X_test</span><span class="p">,</span> <span class="n">y_test</span><span class="p">)</span>
+    <span class="n">metrics</span><span class="p">,</span> <span class="n">y_pred</span> <span class="o">=</span> <span class="n">score_model</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">X_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">X_test</span><span class="p">,</span> <span class="n">y_test</span><span class="p">)</span>
     <span class="n">results</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"model"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="o">**</span><span class="n">metrics</span><span class="p">})</span>
     <span class="n">predictions</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">y_pred</span>
     <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">&lt;25</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">metrics</span><span class="p">[</span><span class="s1">'accuracy'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;6.3f</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">metrics</span><span class="p">[</span><span class="s1">'precision'</span><span class="p">]</span><span class="si">:</span><span class="s2">&gt;6.3f</span><span class="si">}</span><span class="s2"> "</span>
@@ -8806,40 +8655,6 @@ All models use default hyperparameters (tuning is done in §8).</p>
 <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">--- Ranked by F1 ---"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">results_df</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
 </pre></div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Model                        Acc   Prec    Rec     F1
--------------------------------------------------------
-Logistic Regression        0.750  0.783  0.750  0.727
-SVC                        0.730  0.774  0.730  0.701
-Decision Tree              0.655  0.650  0.655  0.649
-Random Forest              0.535  0.619  0.535  0.428
-Bagging                    0.720  0.722  0.720  0.702
-AdaBoost                   0.555  0.463  0.555  0.460
-Gradient Boosting          0.720  0.722  0.720  0.703
-XGBoost                    0.715  0.710  0.715  0.705
-
---- Ranked by F1 ---
-                     accuracy  precision  recall      f1
-model                                                   
-Logistic Regression     0.750     0.7826   0.750  0.7267
-XGBoost                 0.715     0.7104   0.715  0.7052
-Gradient Boosting       0.720     0.7215   0.720  0.7031
-Bagging                 0.720     0.7219   0.720  0.7022
-SVC                     0.730     0.7737   0.730  0.7013
-Decision Tree           0.655     0.6499   0.655  0.6486
-AdaBoost                0.555     0.4630   0.555  0.4599
-Random Forest           0.535     0.6186   0.535  0.4279
-</pre>
 </div>
 </div>
 </div>
@@ -8888,8 +8703,7 @@ Random Forest           0.535     0.6186   0.535  0.4279
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="6.-Cross-Validation">6. Cross-Validation<a class="anchor-link" href="#6.-Cross-Validation">¶</a></h2><p>A single train/test split can produce optimistic or pessimistic estimates due to random seed.<br/>
-We use <strong>5-fold Stratified Cross-Validation</strong> on the top 3 models for a more robust estimate.</p>
+<h2 id="6.-Cross-Validation">6. Cross-Validation<a class="anchor-link" href="#6.-Cross-Validation">¶</a></h2><p>A single 80/20 split has variance a lucky or unlucky split can inflate or deflate apparent performance. Running 5-fold stratified CV across the top three models gives a more stable estimate of generalisation ability and shows how consistent each model is across different data subsets.</p>
 </div>
 </div>
 </div>
@@ -8983,12 +8797,8 @@ XGBoost                     0.7219   0.0198   0.6974   0.7530
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="7.-Best-Model-%E2%80%94-In-Depth-Analysis">7. Best Model — In-Depth Analysis<a class="anchor-link" href="#7.-Best-Model-%E2%80%94-In-Depth-Analysis">¶</a></h2><p><strong>Logistic Regression</strong> achieved the highest F1 on this dataset.<br/>
-We now examine per-class performance and error patterns using:</p>
-<ul>
-<li><strong>Confusion Matrix</strong> – shows which categories get confused</li>
-<li><strong>Classification Report</strong> – per-class precision, recall, and F1</li>
-</ul>
+<h2 id="7.-Detailed-Analysis-%E2%80%94-Best-Model">7. Detailed Analysis — Best Model<a class="anchor-link" href="#7.-Detailed-Analysis-%E2%80%94-Best-Model">¶</a></h2><p>Logistic Regression came out on top. Looking at the confusion matrix and per-class report reveals <em>where</em> it fails, not just the aggregate score.</p>
+<p>Worth noting: Business has notably low recall (0.31). This suggests many Business articles are being pushed into Sci/Tech plausible since tech company news straddles both categories.</p>
 </div>
 </div>
 </div>
@@ -9084,6 +8894,37 @@ weighted avg     0.7826    0.7500    0.7267       200
 </div>
 </div>
 </div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=9da11850">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [ ]:</div>
+<div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="cm-editor cm-s-jupyter">
+<div class="highlight hl-python"><pre><span></span><span class="c1"># Inspect misclassified samples — particularly Business vs Sci/Tech confusion</span>
+<span class="n">test_indices</span> <span class="o">=</span> <span class="n">df_model</span><span class="o">.</span><span class="n">index</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">df_model</span><span class="p">)</span> <span class="o">*</span> <span class="mf">0.8</span><span class="p">):]</span>
+<span class="n">test_df</span> <span class="o">=</span> <span class="n">df_model</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">test_indices</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+<span class="n">test_df</span><span class="p">[</span><span class="s1">'predicted'</span><span class="p">]</span> <span class="o">=</span> <span class="n">predictions</span><span class="p">[</span><span class="n">best_model_name</span><span class="p">]</span>
+<span class="n">test_df</span><span class="p">[</span><span class="s1">'true_name'</span><span class="p">]</span> <span class="o">=</span> <span class="n">test_df</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">LABEL_NAMES</span><span class="p">)</span>
+<span class="n">test_df</span><span class="p">[</span><span class="s1">'pred_name'</span><span class="p">]</span> <span class="o">=</span> <span class="n">test_df</span><span class="p">[</span><span class="s1">'predicted'</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">LABEL_NAMES</span><span class="p">)</span>
+
+<span class="n">misclassified</span> <span class="o">=</span> <span class="n">test_df</span><span class="p">[</span><span class="n">test_df</span><span class="p">[</span><span class="s1">'label'</span><span class="p">]</span> <span class="o">!=</span> <span class="n">test_df</span><span class="p">[</span><span class="s1">'predicted'</span><span class="p">]]</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Total misclassified: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">misclassified</span><span class="p">)</span><span class="si">}</span><span class="s2"> / </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">test_df</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Confusion pairs (true → predicted):"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">misclassified</span><span class="o">.</span><span class="n">groupby</span><span class="p">([</span><span class="s1">'true_name'</span><span class="p">,</span> <span class="s1">'pred_name'</span><span class="p">])</span><span class="o">.</span><span class="n">size</span><span class="p">()</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="n">ascending</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">10</span><span class="p">))</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="se">\n</span><span class="s2">Sample Business articles predicted as Sci/Tech:"</span><span class="p">)</span>
+<span class="n">biz_as_tech</span> <span class="o">=</span> <span class="n">misclassified</span><span class="p">[(</span><span class="n">misclassified</span><span class="p">[</span><span class="s1">'true_name'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'Business'</span><span class="p">)</span> <span class="o">&amp;</span> 
+                             <span class="p">(</span><span class="n">misclassified</span><span class="p">[</span><span class="s1">'pred_name'</span><span class="p">]</span> <span class="o">==</span> <span class="s1">'Sci/Tech'</span><span class="p">)]</span>
+<span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">row</span> <span class="ow">in</span> <span class="n">biz_as_tech</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">iterrows</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  → </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'text'</span><span class="p">][:</span><span class="mi">120</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+</div>
+</div>
 </div><div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=cell_per_class_f1">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
@@ -9146,31 +8987,26 @@ Sci/Tech               0.8194  0.7983   0.7810
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="8.-Hyperparameter-Tuning">8. Hyperparameter Tuning<a class="anchor-link" href="#8.-Hyperparameter-Tuning">¶</a></h2><p>We tune Logistic Regression — the best performing model — using <strong>GridSearchCV</strong> with 3-fold CV.</p>
-<p>Key hyperparameters explored:</p>
+<h2 id="8.-Hyperparameter-Tuning">8. Hyperparameter Tuning<a class="anchor-link" href="#8.-Hyperparameter-Tuning">¶</a></h2><p>Default LR uses <code>C=1.0</code> and <code>solver=lbfgs</code>. A grid search over regularisation strength and solver explores whether the boundary between Business and Sci/Tech can be tightened with less regularisation (higher C) or a different optimiser.</p>
 <table>
 <thead>
 <tr>
 <th>Parameter</th>
-<th>Values</th>
-<th>Description</th>
+<th>Search values</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>C</code></td>
 <td>0.01, 0.1, 1, 10</td>
-<td>Inverse regularization strength</td>
 </tr>
 <tr>
 <td><code>solver</code></td>
-<td>lbfgs, liblinear</td>
-<td>Optimisation algorithm</td>
+<td>lbfgs, saga</td>
 </tr>
 <tr>
 <td><code>max_iter</code></td>
 <td>500, 1000</td>
-<td>Convergence iterations</td>
 </tr>
 </tbody>
 </table>
@@ -9287,40 +9123,34 @@ weighted avg     0.8192    0.8050    0.7952       200
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="9.-Conclusions">9. Conclusions<a class="anchor-link" href="#9.-Conclusions">¶</a></h2><h3 id="Key-Findings">Key Findings<a class="anchor-link" href="#Key-Findings">¶</a></h3><ol>
-<li><strong>Best model:</strong> Logistic Regression — simple, fast, interpretable, and competitive</li>
-<li><strong>Linear models dominate:</strong> LR and SVC both outperform tree/ensemble methods on this TF-IDF representation. This is typical for high-dimensional sparse text data where linear decision boundaries are sufficient.</li>
-<li><strong>Ensemble methods underperform:</strong> Random Forest and AdaBoost struggle because individual trees with 300–3000 sparse features split poorly. Gradient Boosting and XGBoost are competitive but slower.</li>
-<li><strong>Data is well-balanced:</strong> All 4 classes have equal support (30k samples each), so accuracy ≈ macro F1.</li>
-<li><strong>Preprocessing reduces vocabulary by ~40%</strong> while retaining discriminative signal.</li>
-</ol>
-<h3 id="Limitations-&amp;-Future-Work">Limitations &amp; Future Work<a class="anchor-link" href="#Limitations-&amp;-Future-Work">¶</a></h3><table>
+<h2 id="9.-Conclusions">9. Conclusions<a class="anchor-link" href="#9.-Conclusions">¶</a></h2><h3 id="Results-Summary">Results Summary<a class="anchor-link" href="#Results-Summary">¶</a></h3><p>The experiment confirmed the hypothesis from §5: linear models outperform tree-based ensembles on this sparse TF-IDF representation. Logistic Regression achieved the best weighted F1 (0.73 baseline, 0.80 after tuning). Random Forest and AdaBoost performed worst Random Forest at F1=0.43, likely because individual trees split poorly when most of 3,000 features are near-zero for any given sample.</p>
+<p>The most interesting failure mode is Business classification: even the tuned model achieves only 0.63 F1 for that class, with recall at 0.49. Articles about tech companies that also affect financial markets sit at the boundary between Business and Sci/Tech and confuse the classifier in both directions.</p>
+<h3 id="What-would-improve-this">What would improve this<a class="anchor-link" href="#What-would-improve-this">¶</a></h3><table>
 <thead>
 <tr>
-<th>Limitation</th>
-<th>Potential Improvement</th>
+<th>Gap</th>
+<th>Fix</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>Subsetting to 1,000 samples</td>
-<td>Train on full 120k dataset</td>
+<td>1,000-sample subset limits generalisation</td>
+<td>Retrain on full 120k</td>
 </tr>
 <tr>
-<td>Bag-of-words (TF-IDF)</td>
-<td>Use BERT / sentence transformers</td>
+<td>TF-IDF loses word order and context</td>
+<td>Switch to sentence-transformer embeddings</td>
 </tr>
 <tr>
-<td>Uni+bigrams only</td>
-<td>Add character n-grams</td>
+<td>Business/Sci-Tech overlap</td>
+<td>Add a dedicated sub-classifier for those two classes</td>
 </tr>
 <tr>
 <td>No feature selection</td>
-<td>Chi-squared feature selection</td>
+<td>Chi-squared filtering to drop low-signal terms</td>
 </tr>
 </tbody>
 </table>
-<h3 id="Summary-Table">Summary Table<a class="anchor-link" href="#Summary-Table">¶</a></h3>
 </div>
 </div>
 </div>
@@ -9384,39 +9214,16 @@ Worst model: Random Forest (F1 = 0.4279)
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="References">References<a class="anchor-link" href="#References">¶</a></h2><h3 id="Dataset">Dataset<a class="anchor-link" href="#Dataset">¶</a></h3><ol>
-<li><p>Zhang, X., Zhao, J., &amp; LeCun, Y. (2015). <em>Character-level Convolutional Networks for Text Classification</em>. NeurIPS. — Introduced the AG News benchmark dataset.<br/>
-<a href="https://arxiv.org/abs/1509.01626">https://arxiv.org/abs/1509.01626</a></p>
-</li>
-<li><p>AG News Dataset on Hugging Face: <a href="https://huggingface.co/datasets/ag_news">https://huggingface.co/datasets/ag_news</a></p>
-</li>
-</ol>
-<h3 id="Algorithms-&amp;-Methods">Algorithms &amp; Methods<a class="anchor-link" href="#Algorithms-&amp;-Methods">¶</a></h3><ol start="3">
-<li><p>Pedregosa, F., et al. (2011). <em>Scikit-learn: Machine Learning in Python</em>. JMLR, 12, 2825–2830.<br/>
-<a href="https://scikit-learn.org">https://scikit-learn.org</a></p>
-</li>
-<li><p>Chen, T., &amp; Guestrin, C. (2016). <em>XGBoost: A Scalable Tree Boosting System</em>. KDD.<br/>
-<a href="https://arxiv.org/abs/1603.02754">https://arxiv.org/abs/1603.02754</a></p>
-</li>
-<li><p>Sparck Jones, K. (1972). <em>A Statistical Interpretation of Term Specificity and Its Application in Retrieval</em>. Journal of Documentation, 28(1), 11–21. — Foundation of TF-IDF.</p>
-</li>
-<li><p>Porter, M. F. (1980). <em>An Algorithm for Suffix Stripping</em>. Program, 14(3), 130–137. — Basis for Snowball Stemmer.</p>
-</li>
-</ol>
-<h3 id="Libraries">Libraries<a class="anchor-link" href="#Libraries">¶</a></h3><ol start="7">
-<li><p>Bird, S., Klein, E., &amp; Loper, E. (2009). <em>Natural Language Processing with Python</em>. O'Reilly. — NLTK.<br/>
-<a href="https://www.nltk.org">https://www.nltk.org</a></p>
-</li>
-<li><p>Hunter, J. D. (2007). <em>Matplotlib: A 2D Graphics Environment</em>. Computing in Science &amp; Engineering, 9(3), 90–95.</p>
-</li>
-<li><p>Waskom, M. (2021). <em>seaborn: Statistical Data Visualization</em>. JOSS, 6(60), 3021.<br/>
-<a href="https://seaborn.pydata.org">https://seaborn.pydata.org</a></p>
-</li>
-</ol>
-<h3 id="Project-Repository">Project Repository<a class="anchor-link" href="#Project-Repository">¶</a></h3><ol start="10">
-<li>Meraz, R. (2024). <em>News Classification</em>. GitHub.<br/>
-<a href="https://github.com/RafatMeraz/news-classification">https://github.com/RafatMeraz/news-classification</a></li>
-</ol>
+<h2 id="References">References<a class="anchor-link" href="#References">¶</a></h2><p><strong>Dataset</strong><br/>
+Zhang, X., Zhao, J., &amp; LeCun, Y. (2015). Character-level Convolutional Networks for Text Classification. <em>NeurIPS</em>. <a href="https://arxiv.org/abs/1509.01626">https://arxiv.org/abs/1509.01626</a><br/>
+AG News on Hugging Face: <a href="https://huggingface.co/datasets/ag_news">https://huggingface.co/datasets/ag_news</a></p>
+<p><strong>Core libraries</strong><br/>
+Pedregosa et al. (2011). Scikit-learn: Machine Learning in Python. <em>JMLR 12</em>, 2825–2830.<br/>
+Chen &amp; Guestrin (2016). XGBoost: A Scalable Tree Boosting System. <em>KDD</em>. <a href="https://arxiv.org/abs/1603.02754">https://arxiv.org/abs/1603.02754</a><br/>
+Bird, Klein &amp; Loper (2009). Natural Language Processing with Python. O'Reilly / NLTK.</p>
+<p><strong>Methods</strong><br/>
+Sparck Jones (1972). A Statistical Interpretation of Term Specificity. <em>Journal of Documentation 28</em>(1), 11–21.<br/>
+Porter (1980). An Algorithm for Suffix Stripping. <em>Program 14</em>(3), 130–137.</p>
 </div>
 </div>
 </div>
